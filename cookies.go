@@ -41,6 +41,10 @@ func (j *simpleCookieJar) Cookies(u *url.URL) []*http.Cookie {
 		if !c.Expires.IsZero() && c.Expires.Before(now) {
 			continue
 		}
+		// Secure cookies only go over https
+		if c.Secure && u.Scheme != "https" {
+			continue
+		}
 		// Check path scoping
 		if c.Path != "" && !strings.HasPrefix(u.Path, c.Path) {
 			continue
