@@ -54,7 +54,7 @@ func NewHTTPRequest(opts Options, targetURL string) *http.Request {
 			method = "HEAD"
 		} else if opts.GetMode {
 			method = "GET"
-		} else if len(opts.DataArgs) > 0 || len(opts.DataBinary) > 0 || len(opts.DataRaw) > 0 || len(opts.FormArgs) > 0 || len(opts.FormStringArgs) > 0 || opts.JSONData != "" {
+		} else if len(opts.DataArgs) > 0 || len(opts.URLEncodeArgs) > 0 || len(opts.DataBinary) > 0 || len(opts.DataRaw) > 0 || len(opts.FormArgs) > 0 || len(opts.FormStringArgs) > 0 || opts.JSONData != "" {
 			method = "POST"
 		} else if opts.UploadFile != "" {
 			method = "PUT"
@@ -301,7 +301,7 @@ func buildRequestBody(opts Options) (io.Reader, string) {
 		return strings.NewReader(buf.String()), w.FormDataContentType()
 	}
 
-	if len(opts.DataArgs) > 0 || len(opts.DataBinary) > 0 || len(opts.DataRaw) > 0 {
+	if len(opts.DataArgs) > 0 || len(opts.URLEncodeArgs) > 0 || len(opts.DataBinary) > 0 || len(opts.DataRaw) > 0 {
 		var allData [][]byte
 
 		// We need to preserve the order of data flags if possible, but the current
@@ -330,6 +330,10 @@ func buildRequestBody(opts Options) (io.Reader, string) {
 				// -d provided literally from the command line doesn't strip newlines
 				allData = append(allData, []byte(d))
 			}
+		}
+
+		for _, d := range opts.URLEncodeArgs {
+			allData = append(allData, []byte(urlEncodeArg(d)))
 		}
 
 		for _, d := range opts.DataBinary {
@@ -368,6 +372,29 @@ func buildRequestBody(opts Options) (io.Reader, string) {
 	}
 
 	return nil, ""
+}
+
+// urlEncodeArg implements curl's --data-urlencode forms: "content", "=content",
+// "name=content", "@file" and "name@file". Only the content is encoded.
+func urlEncodeArg(arg string) string {
+	name, content := "", arg
+	if i := strings.IndexAny(arg, "=@"); i >= 0 {
+		name, content = arg[:i], arg[i+1:]
+		if arg[i] == '@' {
+			data, err := os.ReadFile(content)
+			if err != nil {
+				_, _ = fmt.Fprintf(os.Stderr, "kemforge: (26) can't read file '%s': %v\n", content, err)
+				os.Exit(26)
+			}
+			content = string(data)
+		}
+	}
+	// curl encodes a space as %20, not +
+	enc := strings.ReplaceAll(url.QueryEscape(content), "+", "%20")
+	if name == "" {
+		return enc
+	}
+	return name + "=" + enc
 }
 
 // loadNetrc reads a netrc-style file and returns credentials for the given host.
