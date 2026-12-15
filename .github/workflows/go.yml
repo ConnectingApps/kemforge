@@ -83,6 +83,10 @@ jobs:
       if: matrix.os != 'macos-latest' || github.ref_name == 'main' || endsWith(github.ref_name, '-macos') || endsWith(github.head_ref, '-macos')
       run: go build -v .
 
+    - name: Unit tests
+      if: matrix.os != 'macos-latest' || github.ref_name == 'main' || endsWith(github.ref_name, '-macos') || endsWith(github.head_ref, '-macos')
+      run: go test -cover ./...
+
     - name: Test application
       if: matrix.os != 'macos-latest' || github.ref_name == 'main' || endsWith(github.ref_name, '-macos') || endsWith(github.head_ref, '-macos')
       run: pwsh -File test_curl.ps1 ${{ matrix.binary }}
