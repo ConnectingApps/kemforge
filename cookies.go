@@ -35,6 +35,10 @@ func (j *simpleCookieJar) Cookies(u *url.URL) []*http.Cookie {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	host := u.Hostname()
+	reqPath := u.Path
+	if reqPath == "" {
+		reqPath = "/" // http://host has path "/" for cookie matching (RFC 6265 5.1.4)
+	}
 	var result []*http.Cookie
 	now := time.Now()
 	for c := range maps.Values(j.entries[host]) {
@@ -42,7 +46,7 @@ func (j *simpleCookieJar) Cookies(u *url.URL) []*http.Cookie {
 			continue
 		}
 		// Check path scoping
-		if c.Path != "" && !strings.HasPrefix(u.Path, c.Path) {
+		if c.Path != "" && !strings.HasPrefix(reqPath, c.Path) {
 			continue
 		}
 		result = append(result, c)
