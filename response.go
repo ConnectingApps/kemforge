@@ -69,10 +69,13 @@ func WriteResponse(resp *http.Response, req *http.Request, opts Options, startTi
 			if cd := resp.Header.Get("Content-Disposition"); cd != "" {
 				if parts := strings.Split(cd, "filename="); len(parts) > 1 {
 					remoteName = strings.Trim(strings.TrimSpace(parts[1]), "\"")
+					// The server picks this name: keep only the base name, like curl,
+					// so it can never write outside the current or --output-dir directory.
+					remoteName = filepath.Base(filepath.Clean(strings.ReplaceAll(remoteName, "\\", "/")))
 				}
 			}
 		}
-		if remoteName == "" || remoteName == "/" || remoteName == "." {
+		if remoteName == "" || remoteName == "/" || remoteName == "." || remoteName == ".." {
 			remoteName = "index.html"
 		}
 		outPath = remoteName
