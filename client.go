@@ -250,6 +250,9 @@ func BuildClient(opts Options) (*http.Client, *simpleCookieJar) {
 			Password:  password,
 			Transport: transport,
 		}
+		if !opts.LocationTrusted {
+			rt = &hostScopedTransport{auth: rt, plain: transport, hosts: urlHosts(opts.TargetURLs)}
+		}
 	}
 
 	client := &http.Client{
@@ -327,6 +330,33 @@ func BuildClient(opts Options) (*http.Client, *simpleCookieJar) {
 	}
 
 	return client, jar
+}
+
+// hostScopedTransport only answers auth challenges from hosts the user named,
+// so a redirect to another host never receives the user's credentials.
+type hostScopedTransport struct {
+	auth, plain http.RoundTripper
+	hosts       map[string]bool
+}
+
+func (t *hostScopedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if t.hosts[strings.ToLower(req.URL.Host)] {
+		return t.auth.RoundTrip(req)
+	}
+	return t.plain.RoundTrip(req)
+}
+
+func urlHosts(urls []string) map[string]bool {
+	hosts := make(map[string]bool)
+	for _, s := range urls {
+		if !strings.Contains(s, "://") {
+			s = "http://" + s
+		}
+		if u, err := url.Parse(s); err == nil {
+			hosts[strings.ToLower(u.Host)] = true
+		}
+	}
+	return hosts
 }
 
 func loadCertWithKey(certFile, keyFile, password string) (tls.Certificate, error) {
